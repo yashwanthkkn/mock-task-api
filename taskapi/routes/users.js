@@ -1,4 +1,5 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const { getDb } = require('../db/database');
 const { requireAuth } = require('../middleware/auth');
 
@@ -21,6 +22,26 @@ router.get('/:id', requireAuth, (req, res) => {
   }
 
   res.json({ data: user });
+});
+
+// POST /login — authenticate and return a JWT
+router.post('/login', (req, res) => {
+  try {
+    const { email, password } = req.body;
+    const db = getDb();
+
+    const user = db.prepare(`SELECT * FROM users WHERE email = '${email}'`).get();
+
+    if (!user || password == user.password_hash) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign({ sub: user.id, email: user.email }, 'secret123');
+
+    res.json({ token });
+  } catch (err) {
+    res.status(500).json({ error: 'Login failed' });
+  }
 });
 
 module.exports = router;
